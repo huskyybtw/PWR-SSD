@@ -10,7 +10,7 @@ import { logAppEvent } from "@/shared/uat/recorder";
  * error once all attempts have failed.
  */
 
-export const GEMINI_MODEL = "gemini-3.8-flash";
+export const GEMINI_MODEL = "gemini-2.5-flash";
 /** Number of retries after the first attempt (so 1 + MAX_RETRIES requests in total). */
 export const MAX_RETRIES = 5;
 export const BASE_DELAY_MS = 2000;
@@ -162,11 +162,12 @@ async function withTimeout<T>(
  * Generic retry helper. Retries `fn` up to MAX_RETRIES times on retryable errors.
  */
 export async function withGeminiRetry<T>(
-  fn: (signal: AbortSignal) => Promise<T>,
+  fn: (signal: AbortSignal, attempt: number) => Promise<T>,
   options: {
     onProgress?: (progress: GeminiProgress) => void;
     maxRetries?: number;
-    timeoutMs?: number;
+    /** Fixed timeout, or a per-attempt timeout. */
+    timeoutMs?: number | ((attempt: number) => number);
   } = {},
 ): Promise<T> {
   const maxRetries = options.maxRetries ?? MAX_RETRIES;
@@ -176,7 +177,11 @@ export async function withGeminiRetry<T>(
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     options.onProgress?.({ stage: "request", attempt, maxAttempts });
     try {
-      return await withTimeout(fn, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+      const timeoutMs =
+        typeof options.timeoutMs === "function"
+          ? options.timeoutMs(attempt)
+          : (options.timeoutMs ?? REQUEST_TIMEOUT_MS);
+      return await withTimeout((signal) => fn(signal, attempt), timeoutMs);
     } catch (error) {
       lastError = error;
       if (!isRetryableError(error)) {

@@ -14,7 +14,7 @@ An Expo (SDK 54) / React Native personal-finance app ("Budget Analysis"). This f
 npm run android            # expo start --android (Expo Go on the emulator)
 npx expo start -c          # restart Metro with a clean cache (needed after dependency changes)
 npx tsc --noEmit           # type-check (there is no lint script)
-npm test                   # jest (jest-expo preset)
+npm test                   # jest (jest-expo preset; jest.setup.js mocks AsyncStorage) – check for FAIL suites, a suite that fails to load is not counted in "Tests:"
 npx jest shared/duplicates.test.ts            # one test file
 npx jest -t "skips a re-imported statement"   # one test by name
 npm run db:generate        # drizzle-kit: generate a migration from shared/schema.ts
@@ -54,7 +54,7 @@ Data flows **screen → `useFinance()` → service hook → repository → SQLit
 
 ### AI import (receipts and bank statements)
 
-- All Gemini calls go through `services/ai/gemini.ts` (`generateJsonWithRetry`, model `GEMINI_MODEL`). The free tier often returns 503/429: requests are retried up to `MAX_RETRIES` with exponential backoff and a per-attempt timeout; the user only sees an error after the last attempt, and progress is reported via `onProgress`.
+- All Gemini calls go through `services/ai/gemini.ts` (`generateJsonWithRetry`). The free tier often returns 503/429 or hangs: requests are retried up to `MAX_RETRIES` with exponential backoff and a per-attempt timeout. `GEMINI_MODEL` is `gemini-2.5-flash` on purpose (newer 3.x models hung on the free tier). The user only sees an error after the last attempt; progress is reported via `onProgress`.
 - `services/transactions/ocr-reader.ts` (receipt image) and `statement-analyzer.ts` (PDF/image statement) send the file as base64 with a JSON response schema; prompts require descriptions copied verbatim (not translated) and offer the expense categories as an enum. Output is validated/normalized in `ai-shared.ts` (rows without amount/date are dropped).
 - User-facing texts do not mention "Gemini".
 
