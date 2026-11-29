@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useState } from "react";
-import { Text, TouchableOpacity, View } from "react-native";
+import { LogBox, Text, TouchableOpacity, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { TouchCapture } from "@/components/uat/touch-capture";
@@ -11,10 +12,15 @@ import { UatOverlay } from "@/components/uat/uat-overlay";
 import { Colors } from "@/constants/colors";
 import { bootstrapApp } from "@/shared/bootstrap";
 import { FinanceProvider } from "@/shared/finance-context";
+import { routeForAlertType, setupNotifications } from "@/shared/notifications";
 import { installAlertLogging } from "@/shared/uat/recorder";
 import "../global.css";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Expo Go only supports *local* notifications on Android (which is all we use);
+// hide its warning about remote push so the toast doesn't cover the UI.
+LogBox.ignoreLogs(["expo-notifications: Android Push notifications"]);
 
 // Dev builds: log native alerts during UAT sessions.
 if (__DEV__) installAlertLogging();
@@ -80,6 +86,8 @@ export default function RootLayout() {
     try {
       await bootstrapApp();
       setStatus("ready");
+      // Ask for notification permission once the app is usable.
+      void setupNotifications();
     } catch (e) {
       console.error("Database init failed", e);
       setError((e as Error)?.message ?? String(e));
@@ -88,6 +96,18 @@ export default function RootLayout() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, []);
+
+  // Tapping a budget/goal notification opens the matching Planning tab.
+  useEffect(() => {
+    if (status !== "ready") return;
+    const open = (response: Notifications.NotificationResponse | null) => {
+      const route = routeForAlertType(response?.notification.request.content.data?.type);
+      if (route) router.push(route);
+    };
+    Notifications.getLastNotificationResponseAsync().then(open).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener(open);
+    return () => sub.remove();
+  }, [status]);
 
   useEffect(() => {
     bootstrap();

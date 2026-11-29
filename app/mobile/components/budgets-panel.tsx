@@ -3,7 +3,6 @@ import {
   Calendar,
   Tag,
   Trash2,
-  Wallet,
   X,
 } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
@@ -18,7 +17,8 @@ import {
 } from "react-native";
 
 import { useFinance } from "@/shared/finance-context";
-import { AppModal } from "@/components/app-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { CategoryIcon } from "@/components/category-icon";
 import { Colors } from "@/constants/colors";
 import { formatCurrency, formatDate, toIsoDate } from "@/shared/utils";
 
@@ -97,9 +97,7 @@ export function BudgetsPanel({
         renderItem={({ item }) => (
           <View className="bg-appSurface rounded-2xl p-4 mb-3">
             <View className="flex-row items-center gap-3 mb-3">
-              <View className="w-10 h-10 rounded-full bg-appPrimary-muted items-center justify-center">
-                <Wallet size={18} color={Colors.primary} />
-              </View>
+              <CategoryIcon category={item.budget.category} size={40} />
               <View className="flex-1">
                 <Text className="text-[15px] font-bold text-appText">
                   {item.budget.name}
@@ -222,11 +220,11 @@ export function BudgetsPanel({
       />
 
 
-      <AppModal
+      <BottomSheet
         name="new_budget"
-        visible={showModal} animationType="slide" transparent>
-        <View className="flex-1 bg-black/60 justify-end">
-          <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10 max-h-[85%]">
+        visible={showModal}
+        onClose={() => setShowModal(false)}
+      >
             <View className="flex-row justify-between items-center mb-5">
               <Text className="text-xl font-bold text-appText">New Budget</Text>
               <TouchableOpacity
@@ -358,9 +356,7 @@ export function BudgetsPanel({
                 </Text>
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </AppModal>
+      </BottomSheet>
     </View>
   );
 }

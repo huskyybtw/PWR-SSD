@@ -4,6 +4,7 @@ import {
   Clapperboard,
   GraduationCap,
   HeartPulse,
+  PiggyBank,
   Plane,
   Receipt,
   ShoppingBag,
@@ -64,6 +65,29 @@ export function CategoryIcon({
       }}
     >
       <Icon size={size * 0.45} color={color} />
+    </View>
+  );
+}
+
+/**
+ * Savings-goal icon used on the Dashboard and in Planning → Savings Goals:
+ * a piggy bank, amber while saving and green once the goal is reached
+ * (same colours as the goal's progress bar).
+ */
+export function GoalIcon({ achieved, size = 40 }: { achieved: boolean; size?: number }) {
+  const color = achieved ? Colors.primary : Colors.accent;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: `${color}26`,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <PiggyBank size={size * 0.45} color={color} />
     </View>
   );
 }

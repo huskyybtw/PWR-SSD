@@ -5,6 +5,7 @@ import {
   listAlerts,
   markAlertRead,
 } from "@/repositories/alerts-repository";
+import { notifyAlert } from "@/shared/notifications";
 import { AlertMessage } from "@/shared/types/finance";
 
 export function useAlertsService() {
@@ -55,6 +56,8 @@ export function useAlertsService() {
       const persistedAlert = await createAlert(alert);
 
       setLocalAlerts((current) => [persistedAlert, ...current]);
+      // Also as a system notification, so it is not missed outside the Dashboard.
+      void notifyAlert(alert);
 
       return persistedAlert;
     },

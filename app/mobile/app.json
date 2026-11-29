@@ -34,7 +34,27 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Budget Analysis to read photos of your receipts.",
+          "cameraPermission": "Allow Budget Analysis to take photos of your receipts."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/favicon.png",
+          "color": "#10B981"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Budget Analysis to scan your receipts with the camera."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

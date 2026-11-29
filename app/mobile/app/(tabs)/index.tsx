@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ChevronRight,
   PartyPopper,
-  PiggyBank,
   Wallet,
   X,
 } from "lucide-react-native";
@@ -11,7 +10,7 @@ import React from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 
 import { CategoryBreakdown } from "@/components/category-breakdown";
-import { CategoryIcon } from "@/components/category-icon";
+import { CategoryIcon, GoalIcon } from "@/components/category-icon";
 import { IncomeExpenseCards } from "@/components/income-expense-cards";
 import { TransactionRow } from "@/components/transaction-row";
 import { Colors } from "@/constants/colors";
@@ -329,11 +328,7 @@ export default function DashboardScreen() {
             goalProgresses.slice(0, 3).map((g) => (
               <ProgressRow
                 key={g.goal.id}
-                icon={
-                  <View className="w-8 h-8 rounded-full bg-appPrimary-muted items-center justify-center">
-                    <PiggyBank size={15} color={Colors.primary} />
-                  </View>
-                }
+                icon={<GoalIcon achieved={g.isAchieved} size={32} />}
                 title={g.goal.name}
                 subtitle={
                   g.isAchieved

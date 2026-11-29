@@ -8,7 +8,7 @@ import {
   ChartMode,
   ChartModeSwitch,
 } from "@/components/category-breakdown";
-import { AppModal } from "@/components/app-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
 import { DailyTrendChart } from "@/components/daily-trend-chart";
 import { IncomeExpenseCards } from "@/components/income-expense-cards";
 import { Colors } from "@/constants/colors";
@@ -174,15 +174,13 @@ export default function ReportsScreen() {
 
       <View style={{ height: 40 }} />
 
-      <AppModal
+      <BottomSheet
         name="report_period"
         visible={showRangePicker}
+        onClose={() => setShowRangePicker(false)}
         animationType="fade"
-        transparent
-        onRequestClose={() => setShowRangePicker(false)}
+        sheetClassName="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10"
       >
-        <View className="flex-1 bg-black/60 justify-end">
-          <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10">
             <View className="flex-row justify-between items-center mb-4">
               <Text className="text-[20px] font-[700] text-appText">
                 Select Period
@@ -221,9 +219,7 @@ export default function ReportsScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
-        </View>
-      </AppModal>
+      </BottomSheet>
     </ScrollView>
   );
 }

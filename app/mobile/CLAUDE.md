@@ -58,6 +58,12 @@ Data flows **screen → `useFinance()` → service hook → repository → SQLit
 - `services/transactions/ocr-reader.ts` (receipt image) and `statement-analyzer.ts` (PDF/image statement) send the file as base64 with a JSON response schema; prompts require descriptions copied verbatim (not translated) and offer the expense categories as an enum. Output is validated/normalized in `ai-shared.ts` (rows without amount/date are dropped).
 - User-facing texts do not mention "Gemini".
 
+### Import UX and notifications
+
+- Receipts: the Receipt card has **Take photo**, which opens the in-app scanner (`components/receipt-scanner.tsx`, `expo-camera`: receipt frame, flash, Retake / Use photo, "Analyzing…" over the preview), and **Gallery**. Statements: system picker limited to `application/pdf` (expo-document-picker cannot open a given folder).
+- After an import, `components/import-result-sheet.tsx` lists exactly what was added (and how many duplicates were skipped); "Show in list" filters Transactions to those dates, because the list defaults to the current month.
+- Alerts (budget near limit/exceeded, goal achieved) are also shown as **local** system notifications (`shared/notifications.ts`, `expo-notifications`, channel `alerts`), triggered in `addAlert` (`services/alrets-service.ts`). Permission is requested after startup; tapping a notification opens Planning. Expo Go supports only local notifications on Android (its remote-push warning is ignored in `LogBox`).
+
 ### Navigation with filters
 
 Screens accept deep-link params to pre-filter: `/transactions?type=&category=&from=&to=&ts=`, `/reports?from=&to=&label=&ts=`, `/budgets?tab=budgets|goals`. `ts` (e.g. `Date.now()`) forces the params to be re-applied on repeated navigation. Filtering logic lives in `shared/transaction-filters.ts`; the Transactions screen defaults to the current month. The Dashboard shows the current month, or the month of the most recent transaction when the current one is empty.

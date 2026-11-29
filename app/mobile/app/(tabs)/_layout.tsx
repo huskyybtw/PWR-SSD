@@ -20,6 +20,9 @@ export default function TabLayout() {
       style={{ flex: 1, paddingTop: insets.top }}
     >
       <Tabs
+        // Android back returns to the previously visited tab (e.g. Dashboard →
+        // View report → back → Dashboard) instead of always jumping to the first tab.
+        backBehavior="history"
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: Colors.primary,

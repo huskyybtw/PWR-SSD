@@ -2,7 +2,7 @@ import { X } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View } from "react-native";
 
-import { AppModal } from "@/components/app-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
 import { Colors } from "@/constants/colors";
 import {
   DATE_PRESET_LABELS,
@@ -89,15 +89,12 @@ export function TransactionFilterSheet({
     });
 
   return (
-    <AppModal
-        name="transaction_filters"
-        visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={onClose}
+    <BottomSheet
+      name="transaction_filters"
+      visible={visible}
+      onClose={onClose}
+      sheetClassName="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-8 max-h-[88%]"
     >
-      <View className="flex-1 bg-black/60 justify-end">
-        <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-8 max-h-[88%]">
           <View className="flex-row justify-between items-center mb-1">
             <Text className="text-xl font-bold text-appText">Filters</Text>
             <TouchableOpacity
@@ -160,8 +157,6 @@ export function TransactionFilterSheet({
               <Text className="text-white font-bold">Show results</Text>
             </TouchableOpacity>
           </View>
-        </View>
-      </View>
-    </AppModal>
+    </BottomSheet>
   );
 }

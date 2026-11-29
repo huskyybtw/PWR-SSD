@@ -86,7 +86,19 @@ function getStatus(error: any): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
+/**
+ * A 429 caused by the *daily* free-tier quota (e.g. "Generate content requests
+ * per day limit exceeded", "Please retry in 13h2m"). Retrying only burns more of
+ * the quota, so such errors fail immediately with a clear message.
+ */
+export function isDailyQuotaError(error: unknown): boolean {
+  if (getStatus(error) !== 429) return false;
+  const message = String((error as any)?.message ?? "");
+  return /per\s*day|PerDay|retry in \d+h/i.test(message);
+}
+
 export function isRetryableError(error: unknown): boolean {
+  if (isDailyQuotaError(error)) return false;
   if (error instanceof GeminiInvalidResponseError) return true;
   if (error instanceof GeminiTimeoutError) return true;
   if (error instanceof GeminiConfigError) return false;
@@ -184,6 +196,14 @@ export async function withGeminiRetry<T>(
       return await withTimeout((signal) => fn(signal, attempt), timeoutMs);
     } catch (error) {
       lastError = error;
+      if (isDailyQuotaError(error)) {
+        logAppEvent("ai_daily_quota", { attempt });
+        throw new GeminiUnavailableError(
+          "The daily limit of free document analyses has been reached. Please try again tomorrow.",
+          attempt,
+          error,
+        );
+      }
       if (!isRetryableError(error)) {
         throw error;
       }

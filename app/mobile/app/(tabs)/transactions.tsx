@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import {
   Calendar,
   Camera,
+  Image as ImageIcon,
   Check,
   FileText,
   Plus,
@@ -24,8 +25,11 @@ import {
   View,
 } from "react-native";
 
-import { AppModal } from "@/components/app-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { ImportResult, ImportResultSheet } from "@/components/import-result-sheet";
+import { ReceiptScanner } from "@/components/receipt-scanner";
 import { TransactionRow } from "@/components/transaction-row";
+import { Transaction } from "@/shared/types/finance";
 import { IncomeExpenseCards } from "@/components/income-expense-cards";
 import { TransactionFilterSheet } from "@/components/transaction-filter-sheet";
 import { Colors } from "@/constants/colors";
@@ -142,6 +146,8 @@ export default function TransactionsScreen() {
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
 
@@ -217,7 +223,43 @@ export default function TransactionsScreen() {
     }
   }
 
-  async function handleImportFromImage() {
+  /**
+   * Runs the AI import for a receipt photo. Returns true when finished (also
+   * when the receipt was already imported), false on error (already alerted).
+   */
+  async function importReceipt(base64: string, mimeType: string): Promise<boolean> {
+    setIsProcessingImage(true);
+    setAiStatus("Uploading receipt…");
+    try {
+      const importedTx = await importFromReceiptImage(base64, mimeType, onAiProgress);
+      setShowImportModal(false);
+      setImportResult({ kind: "receipt", imported: [importedTx], skipped: 0 });
+      return true;
+    } catch (error: any) {
+      const message: string = error?.message ?? "";
+      if (message.includes("already been imported")) {
+        setShowImportModal(false);
+        setImportResult({ kind: "receipt", imported: [], skipped: 1 });
+        return true;
+      }
+      console.log("[import]", message || error);
+      Alert.alert("Receipt import failed", message || "Could not read this receipt.");
+      return false;
+    } finally {
+      setIsProcessingImage(false);
+      setAiStatus("");
+    }
+  }
+
+  /** Opens the in-app receipt scanner (camera). */
+  function handleScanReceipt() {
+    setShowImportModal(false);
+    setShowScanner(true);
+  }
+
+  /** Receipt photo from the gallery (from the import sheet or the scanner). */
+  async function handlePickReceiptFromGallery() {
+    setShowScanner(false);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
@@ -225,43 +267,24 @@ export default function TransactionsScreen() {
         quality: 0.6,
         base64: true,
       });
-
       if (result.canceled || !result.assets?.[0]) return;
-
-      const selectedAsset = result.assets[0];
-      if (!selectedAsset.base64) {
+      const asset = result.assets[0];
+      if (!asset.base64) {
         Alert.alert("Error", "Could not read image file data.");
         return;
       }
-
-      setIsProcessingImage(true);
-      setAiStatus("Uploading receipt…");
-      const importedTx = await importFromReceiptImage(
-        selectedAsset.base64,
-        selectedAsset.mimeType || "image/jpeg",
-        onAiProgress,
-      );
-      Alert.alert(
-        "Receipt imported",
-        `"${importedTx.description}" — ${formatCurrency(importedTx.amount)} (${importedTx.category})`,
-      );
-      setShowImportModal(false);
+      setShowImportModal(true); // shows the progress while analysing
+      await importReceipt(asset.base64, asset.mimeType || "image/jpeg");
     } catch (error: any) {
-      console.error(error);
-      Alert.alert(
-        "Receipt import failed",
-        error?.message || "Could not read this receipt.",
-      );
-    } finally {
-      setIsProcessingImage(false);
-      setAiStatus("");
+      Alert.alert("Error", error?.message ?? "Could not open the gallery.");
     }
   }
 
   async function handleImportFromDocument() {
     try {
+      // PDF only: the system picker's "Recent" view then shows just documents.
       const result = await DocumentPicker.getDocumentAsync({
-        type: ["application/pdf", "image/jpeg", "image/png"],
+        type: "application/pdf",
         copyToCacheDirectory: true,
       });
 
@@ -281,13 +304,14 @@ export default function TransactionsScreen() {
         onAiProgress,
       );
 
-      Alert.alert(
-        "Import complete",
-        `Imported ${report.imported.length} transaction(s). Skipped ${report.skipped.length} duplicate(s).`,
-      );
       setShowImportModal(false);
+      setImportResult({
+        kind: "statement",
+        imported: report.imported,
+        skipped: report.skipped.length,
+      });
     } catch (error: any) {
-      console.error(error);
+      console.log("[import]", error?.message ?? error);
       Alert.alert(
         "Statement import failed",
         error?.message || "Could not read transactions from this document.",
@@ -295,6 +319,24 @@ export default function TransactionsScreen() {
     } finally {
       setIsProcessingDoc(false);
       setAiStatus("");
+    }
+  }
+
+  /** "Show in list" on the import result: filter the list to the imported dates. */
+  function showImportedInList(imported: Transaction[]) {
+    setImportResult(null);
+    if (imported.length === 0) return;
+    const dates = imported.map((t) => t.date).sort();
+    const thisMonth = toIsoDate(new Date()).slice(0, 7);
+    if (dates.every((d) => d.startsWith(thisMonth))) {
+      setFilters(SCREEN_DEFAULTS);
+    } else {
+      setFilters({
+        ...SCREEN_DEFAULTS,
+        datePreset: "custom",
+        dateFrom: dates[0],
+        dateTo: dates[dates.length - 1],
+      });
     }
   }
 
@@ -523,11 +565,11 @@ export default function TransactionsScreen() {
       </View>
 
       {/* ADD TRANSACTION MODAL */}
-      <AppModal
+      <BottomSheet
         name="add_transaction"
-        visible={showAddModal} animationType="slide" transparent>
-        <View className="flex-1 bg-black/60 justify-end">
-          <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10 max-h-[85%]">
+        visible={showAddModal}
+        onClose={() => setShowAddModal(false)}
+      >
             <View className="flex-row justify-between items-center mb-5">
               <Text className="text-[20px] font-[700] text-appText">
                 Add Transaction
@@ -637,16 +679,15 @@ export default function TransactionsScreen() {
                 </Text>
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </AppModal>
+      </BottomSheet>
 
       {/* UPDATED IMPORT TRANSACTION MODAL (NO MORE TEXT CSV RAW PASTE) */}
-      <AppModal
+      <BottomSheet
         name="import"
-        visible={showImportModal} animationType="slide" transparent>
-        <View className="flex-1 bg-black/60 justify-end">
-          <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10 max-h-[85%]">
+        visible={showImportModal}
+        onClose={() => setShowImportModal(false)}
+        dismissible={!isProcessing}
+      >
             <View className="flex-row justify-between items-center mb-5">
               <Text className="text-[20px] font-[700] text-appText">
                 Import
@@ -664,12 +705,8 @@ export default function TransactionsScreen() {
               showsVerticalScrollIndicator={false}
               contentContainerStyle={{ gap: 16 }}
             >
-              {/* Option A: Receipt Single Image */}
-              <TouchableOpacity
-                className="bg-appSurface rounded-2xl p-5 items-center border-[2px] border-appBorder border-dashed"
-                onPress={handleImportFromImage}
-                disabled={isProcessing}
-              >
+              {/* Receipt: Take photo (in-app scanner) or Gallery */}
+              <View className="bg-appSurface rounded-2xl p-5 items-center border-[2px] border-appBorder border-dashed">
                 {isProcessingImage ? (
                   <View className="items-center gap-2 py-2">
                     <ActivityIndicator size="small" color={Colors.primary} />
@@ -681,16 +718,34 @@ export default function TransactionsScreen() {
                   <>
                     <Camera size={24} color={Colors.primary} />
                     <Text className="text-[15px] font-[600] text-appText mt-2">
-                      Receipt photo
+                      Receipt
                     </Text>
-                    <Text className="text-[12px] text-appText-muted mt-0.5 text-center">
-                      Pick a receipt image from your gallery
+                    <Text className="text-[12px] text-appText-muted mt-0.5 mb-3 text-center">
+                      Take a photo of the receipt or pick one from your gallery
                     </Text>
+                    <View className="flex-row gap-3 self-stretch">
+                      <TouchableOpacity
+                        className="flex-1 h-12 flex-row items-center justify-center gap-2 rounded-xl bg-appPrimary"
+                        onPress={handleScanReceipt}
+                        disabled={isProcessing}
+                      >
+                        <Camera size={18} color="#fff" />
+                        <Text className="text-white font-semibold">Take photo</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        className="flex-1 h-12 flex-row items-center justify-center gap-2 rounded-xl border border-appBorder-light"
+                        onPress={handlePickReceiptFromGallery}
+                        disabled={isProcessing}
+                      >
+                        <ImageIcon size={18} color={Colors.text} />
+                        <Text className="text-appText font-semibold">Gallery</Text>
+                      </TouchableOpacity>
+                    </View>
                   </>
                 )}
-              </TouchableOpacity>
+              </View>
 
-              {/* Option B: Bank Statement PDF File Document */}
+              {/* Bank statement (PDF) */}
               <TouchableOpacity
                 className="bg-appSurface rounded-2xl p-5 items-center border-[2px] border-appBorder border-dashed"
                 onPress={handleImportFromDocument}
@@ -707,30 +762,42 @@ export default function TransactionsScreen() {
                   <>
                     <FileText size={24} color={Colors.primary} />
                     <Text className="text-[15px] font-[600] text-appText mt-2">
-                      Bank statement (PDF / image)
+                      Bank statement (PDF)
                     </Text>
                     <Text className="text-[12px] text-appText-muted mt-0.5 text-center">
-                      Supports PKO BP, Inteligo, and modern electronic
-                      statements
+                      Shows your recent PDF files. Downloaded statements are
+                      usually in Downloads (menu ☰ → Downloads).
                     </Text>
                   </>
                 )}
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </AppModal>
+      </BottomSheet>
+
+      <ReceiptScanner
+        visible={showScanner}
+        onClose={() => setShowScanner(false)}
+        onPickFromGallery={handlePickReceiptFromGallery}
+        status={aiStatus}
+        onUse={async (photo) => {
+          const done = await importReceipt(photo.base64, photo.mimeType);
+          if (done) setShowScanner(false);
+        }}
+      />
+
+      <ImportResultSheet
+        result={importResult}
+        onShowInList={showImportedInList}
+        onClose={() => setImportResult(null)}
+      />
 
       {/* CHANGE CATEGORY MODAL */}
-      <AppModal
+      <BottomSheet
         name="transaction_category"
         visible={showCategoryModal}
+        onClose={() => setShowCategoryModal(false)}
         animationType="fade"
-        transparent
-        onRequestClose={() => setShowCategoryModal(false)}
       >
-        <View className="flex-1 bg-black/60 justify-end">
-          <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10 max-h-[85%]">
             <View className="flex-row justify-between items-center mb-5">
               <Text className="text-[20px] font-[700] text-appText">
                 Category
@@ -807,9 +874,7 @@ export default function TransactionsScreen() {
                 </TouchableOpacity>
               )}
             </ScrollView>
-          </View>
-        </View>
-      </AppModal>
+      </BottomSheet>
     </View>
   );
 }

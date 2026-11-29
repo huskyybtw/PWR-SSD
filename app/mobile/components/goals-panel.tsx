@@ -1,7 +1,6 @@
 import {
   Calendar,
   CheckCircle2,
-  Target,
   Trash2,
   TrendingUp,
   X,
@@ -18,7 +17,8 @@ import {
 } from "react-native";
 
 import { useFinance } from "@/shared/finance-context";
-import { AppModal } from "@/components/app-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { GoalIcon } from "@/components/category-icon";
 import { Colors } from "@/constants/colors";
 import { formatCurrency, formatDate, toIsoDate } from "@/shared/utils";
 
@@ -107,20 +107,7 @@ export function GoalsPanel({
             }}
           >
             <View className="flex-row items-center gap-3 mb-3.5">
-              <View
-                className="w-11 h-11 rounded-full items-center justify-center"
-                style={{
-                  backgroundColor: item.isAchieved
-                    ? Colors.primaryMuted
-                    : Colors.accentMuted,
-                }}
-              >
-                {item.isAchieved ? (
-                  <CheckCircle2 size={20} color={Colors.primary} />
-                ) : (
-                  <Target size={20} color={Colors.accent} />
-                )}
-              </View>
+              <GoalIcon achieved={item.isAchieved} size={44} />
               <View className="flex-1">
                 <Text className="text-base font-bold text-appText">
                   {item.goal.name}
@@ -235,11 +222,11 @@ export function GoalsPanel({
       />
 
 
-      <AppModal
+      <BottomSheet
         name="new_goal"
-        visible={showModal} animationType="slide" transparent>
-        <View className="flex-1 bg-black/60 justify-end">
-          <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10 max-h-[85%]">
+        visible={showModal}
+        onClose={() => setShowModal(false)}
+      >
             <View className="flex-row justify-between items-center mb-5">
               <Text className="text-xl font-bold text-appText">
                 New Savings Goal
@@ -295,15 +282,13 @@ export function GoalsPanel({
                 </Text>
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </AppModal>
+      </BottomSheet>
 
-      <AppModal
+      <BottomSheet
         name="goal_contribute"
-        visible={showContributeModal} animationType="slide" transparent>
-        <View className="flex-1 bg-black/60 justify-end">
-          <View className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10 max-h-[85%]">
+        visible={showContributeModal}
+        onClose={() => setShowContributeModal(false)}
+      >
             <View className="flex-row justify-between items-center mb-5">
               <Text className="text-xl font-bold text-appText">
                 Add to Goal
@@ -336,9 +321,7 @@ export function GoalsPanel({
                 </Text>
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </View>
-      </AppModal>
+      </BottomSheet>
     </View>
   );
 }

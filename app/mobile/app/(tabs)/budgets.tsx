@@ -3,7 +3,7 @@ import { ChevronRight, PiggyBank, Plus, Wallet, X } from "lucide-react-native";
 import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, TouchableOpacity, View } from "react-native";
 
-import { AppModal } from "@/components/app-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
 import { BudgetsPanel } from "@/components/budgets-panel";
 import { GoalsPanel } from "@/components/goals-panel";
 import { Colors } from "@/constants/colors";
@@ -116,18 +116,12 @@ export default function PlanningScreen() {
       </TouchableOpacity>
 
       {/* Choose what to create */}
-      <AppModal
+      <BottomSheet
         name="planning_create_menu"
         visible={showCreateMenu}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowCreateMenu(false)}
+        onClose={() => setShowCreateMenu(false)}
+        sheetClassName="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10"
       >
-        <Pressable
-          className="flex-1 bg-black/60 justify-end"
-          onPress={() => setShowCreateMenu(false)}
-        >
-          <Pressable className="bg-appSurface-elevated rounded-t-3xl px-5 pt-5 pb-10">
             <View className="flex-row justify-between items-center mb-4">
               <Text className="text-xl font-bold text-appText">
                 Create new
@@ -160,9 +154,7 @@ export default function PlanningScreen() {
                 <ChevronRight size={18} color={Colors.textMuted} />
               </TouchableOpacity>
             ))}
-          </Pressable>
-        </Pressable>
-      </AppModal>
+      </BottomSheet>
     </View>
   );
 }

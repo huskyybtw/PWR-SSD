@@ -74,6 +74,20 @@ describe("Gemini retry", () => {
     await expect(promise).rejects.toThrow(/busy/i);
   });
 
+  it("does not retry the daily free-tier quota and says so", async () => {
+    generateContent.mockRejectedValue(
+      apiError(
+        429,
+        "Quota exceeded: Generate content requests per day limit exceeded on Free Tier. Please retry in 13h2m40s.",
+      ),
+    );
+
+    const promise = generateJsonWithRetry({ contents: "x", schema });
+    await expect(run(promise)).rejects.toBeInstanceOf(GeminiUnavailableError);
+    await expect(promise).rejects.toThrow(/daily limit/i);
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
   it("does not retry a 400 bad request", async () => {
     generateContent.mockRejectedValue(apiError(400, "invalid argument"));
 
