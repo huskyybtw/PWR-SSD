@@ -1,4 +1,5 @@
-import { __setGeminiClientForTests } from "@/services/ai/gemini";
+import { __setAiFetchForTests } from "@/services/ai/ai-client";
+import { okResponse } from "@/services/ai/test-helpers";
 import { processStatementWithAI } from "./statement-analyzer";
 
 describe("Service Layer: processStatementWithAI against PKO Statement", () => {
@@ -6,10 +7,8 @@ describe("Service Layer: processStatementWithAI against PKO Statement", () => {
   let mockImportTransactionsFn: jest.Mock;
 
   beforeEach(() => {
-    mockAI = {
-      models: {
-        generateContent: jest.fn().mockResolvedValue({
-          text: JSON.stringify({
+    mockAI = jest.fn().mockResolvedValue(
+      okResponse({
             transactions: [
               {
                 amount: 30.0,
@@ -32,11 +31,9 @@ describe("Service Layer: processStatementWithAI against PKO Statement", () => {
               },
             ],
           }),
-        }),
-      },
-    };
+    );
 
-    __setGeminiClientForTests(mockAI);
+    __setAiFetchForTests(mockAI);
 
     mockImportTransactionsFn = jest.fn().mockResolvedValue({
       imported: [
@@ -63,6 +60,8 @@ describe("Service Layer: processStatementWithAI against PKO Statement", () => {
     });
   });
 
+  afterEach(() => __setAiFetchForTests(null));
+
   it("should parse multiple rows from PKO statement output payload and pass it down to import engine", async () => {
     const result = await processStatementWithAI(
       "fake-statement-base64",
@@ -70,7 +69,7 @@ describe("Service Layer: processStatementWithAI against PKO Statement", () => {
       mockImportTransactionsFn,
     );
 
-    expect(mockAI.models.generateContent).toHaveBeenCalledTimes(1);
+    expect(mockAI).toHaveBeenCalledTimes(1);
 
     expect(mockImportTransactionsFn).toHaveBeenCalledWith([
       {

@@ -29,7 +29,7 @@ import { TransactionRow } from "@/components/transaction-row";
 import { IncomeExpenseCards } from "@/components/income-expense-cards";
 import { TransactionFilterSheet } from "@/components/transaction-filter-sheet";
 import { Colors } from "@/constants/colors";
-import { formatGeminiProgress, GeminiProgress } from "@/services/ai/gemini";
+import { formatAiProgress, AiProgress } from "@/services/ai/ai-client";
 import {
   expenseCategories,
   INCOME_CATEGORY,
@@ -185,8 +185,8 @@ export default function TransactionsScreen() {
   const patchFilters = (patch: Partial<TransactionFilters>) =>
     setFilters((current) => ({ ...current, ...patch }));
 
-  const onAiProgress = (progress: GeminiProgress) =>
-    setAiStatus(formatGeminiProgress(progress));
+  const onAiProgress = (progress: AiProgress) =>
+    setAiStatus(formatAiProgress(progress));
 
   async function handleAddTransaction() {
     const amount = parseFloat(newAmount.replace(",", "."));

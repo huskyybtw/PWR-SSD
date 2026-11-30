@@ -1,4 +1,5 @@
-import { __setGeminiClientForTests } from "@/services/ai/gemini";
+import { __setAiFetchForTests } from "@/services/ai/ai-client";
+import { okResponse } from "@/services/ai/test-helpers";
 import { processReceiptWithAI } from "./ocr-reader";
 
 describe("Service Layer: processReceiptWithAI", () => {
@@ -6,19 +7,15 @@ describe("Service Layer: processReceiptWithAI", () => {
   let mockImportTransactionsFn: jest.Mock;
 
   beforeEach(() => {
-    mockAI = {
-      models: {
-        generateContent: jest.fn().mockResolvedValue({
-          text: JSON.stringify({
+    mockAI = jest.fn().mockResolvedValue(
+      okResponse({
             amount: 37.02,
             date: "2015-03-27",
             description: "Biedronka",
           }),
-        }),
-      },
-    };
+    );
 
-    __setGeminiClientForTests(mockAI);
+    __setAiFetchForTests(mockAI);
 
     mockImportTransactionsFn = jest.fn().mockResolvedValue({
       imported: [
@@ -33,14 +30,16 @@ describe("Service Layer: processReceiptWithAI", () => {
     });
   });
 
-  it("should successfully pass receipt data from Gemini down to the import handler", async () => {
+  afterEach(() => __setAiFetchForTests(null));
+
+  it("should successfully pass receipt data from the AI down to the import handler", async () => {
     const result = await processReceiptWithAI(
       "fake-base64-string",
       "image/jpeg",
       mockImportTransactionsFn,
     );
 
-    expect(mockAI.models.generateContent).toHaveBeenCalledTimes(1);
+    expect(mockAI).toHaveBeenCalledTimes(1);
 
     expect(mockImportTransactionsFn).toHaveBeenCalledWith([
       {

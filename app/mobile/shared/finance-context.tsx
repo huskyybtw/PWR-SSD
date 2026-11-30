@@ -1,7 +1,7 @@
 import createContextHook from "@nkzw/create-context-hook";
 import { useCallback } from "react";
 
-import type { GeminiProgress } from "@/services/ai/gemini";
+import type { AiProgress } from "@/services/ai/ai-client";
 import { useAlertsService } from "@/services/alrets-service";
 import { useBudgetsService } from "@/services/budgets-service";
 import { useCategoriesService } from "@/services/categories-service";
@@ -120,7 +120,7 @@ export const [FinanceProvider, useFinance] = createContextHook(() => {
     (
       base64Data: string,
       mimeType: string,
-      onProgress?: (progress: GeminiProgress) => void,
+      onProgress?: (progress: AiProgress) => void,
     ) =>
       transactionsState.importFromReceiptImage(base64Data, mimeType, {
         categories: aiCategories,
@@ -133,7 +133,7 @@ export const [FinanceProvider, useFinance] = createContextHook(() => {
     (
       base64Data: string,
       mimeType: string,
-      onProgress?: (progress: GeminiProgress) => void,
+      onProgress?: (progress: AiProgress) => void,
     ) =>
       transactionsState.importFromStatementDocument(base64Data, mimeType, {
         categories: aiCategories,
