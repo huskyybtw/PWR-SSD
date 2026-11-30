@@ -5,7 +5,7 @@ export interface RawImportedTransaction {
   description: string;
   date: string;
   type: TransactionType;
-  /** Category suggested by Gemini (only one of the app's known categories). */
+  /** Category suggested by the AI (only one of the app's known categories). */
   category?: string;
 }
 
@@ -55,7 +55,7 @@ export function pickCategory(
 }
 
 /**
- * Descriptions must be copied exactly as printed. If Gemini translates or
+ * Descriptions must be copied exactly as printed. If the AI translates or
  * paraphrases them, re-importing the same document creates duplicates because
  * duplicate detection compares descriptions.
  */
@@ -66,4 +66,14 @@ export function categoryHint(categories: string[] | undefined): string {
   return categories?.length
     ? ` Also assign each transaction the best matching category from this exact list: ${categories.join(", ")}.`
     : "";
+}
+
+/**
+ * JSON-schema property for the optional category (strict structured output
+ * needs every property present, so "no category" is `null`).
+ */
+export function categorySchema(categories?: string[]) {
+  return categories?.length
+    ? { category: { type: ["string", "null"], enum: [...categories, null] } }
+    : {};
 }

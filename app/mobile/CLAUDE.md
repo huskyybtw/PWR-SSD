@@ -26,7 +26,7 @@ npm run uat:taps -- on|off # Android "show taps"
 
 - Install/upgrade Expo packages with `npx expo install <pkg>` (`npx expo install --check` to verify). Versions must match SDK 54; mismatched native modules break at runtime in Expo Go.
 - `.npmrc` has `legacy-peer-deps=true`.
-- `EXPO_PUBLIC_GEMINI_API_KEY` in `.env` (see `.env.example`); it is bundled into the client.
+- AI settings in `.env` (see `.env.example`): `EXPO_PUBLIC_AZURE_OPENAI_ENDPOINT`, `EXPO_PUBLIC_AZURE_OPENAI_API_KEY`, `EXPO_PUBLIC_AZURE_OPENAI_DEPLOYMENT`; they are bundled into the client.
 - Development is on Windows; the adb helper scripts find adb via PATH, `ANDROID_HOME` or `%LOCALAPPDATA%\Android\Sdk`.
 
 ## Architecture
@@ -44,7 +44,7 @@ Data flows **screen → `useFinance()` → service hook → repository → SQLit
 - `transactions.amount` is stored **signed** (negative = expense); the `Transaction` type exposes a positive `amount` + `type`. The category is stored by id; unknown names fall back to "Uncategorized".
 - `source` ("manual"/"import") is derived from the `transaction_logs` row (`manual-transactions` vs `imported-transactions`).
 - Income always has the category `"Income"` (`INCOME_CATEGORY`, `expenseCategories()` in `repositories/categories-repository.ts`); expenses can never use it. Enforced in the service and fixed on startup.
-- Duplicate detection for imports is in `shared/duplicates.ts`: against earlier *imports* amount+date+type is enough (Gemini may word rows differently); against manual entries the normalized description must match too; rows within one document are never deduplicated.
+- Duplicate detection for imports is in `shared/duplicates.ts`: against earlier *imports* amount+date+type is enough (the AI may word rows differently); against manual entries the normalized description must match too; rows within one document are never deduplicated.
 
 ### Migrations (drizzle, `drizzle/`)
 
@@ -54,9 +54,10 @@ Data flows **screen → `useFinance()` → service hook → repository → SQLit
 
 ### AI import (receipts and bank statements)
 
-- All Gemini calls go through `services/ai/gemini.ts` (`generateJsonWithRetry`). The free tier often returns 503/429 or hangs: requests are retried up to `MAX_RETRIES` with exponential backoff and a per-attempt timeout. `GEMINI_MODEL` is `gemini-2.5-flash` on purpose (newer 3.x models hung on the free tier). The user only sees an error after the last attempt; progress is reported via `onProgress`.
-- `services/transactions/ocr-reader.ts` (receipt image) and `statement-analyzer.ts` (PDF/image statement) send the file as base64 with a JSON response schema; prompts require descriptions copied verbatim (not translated) and offer the expense categories as an enum. Output is validated/normalized in `ai-shared.ts` (rows without amount/date are dropped).
-- User-facing texts do not mention "Gemini".
+- All AI calls go through `services/ai/ai-client.ts` (`generateJsonWithRetry`): an Azure AI Foundry deployment (default `gpt-5.4-nano`) via the OpenAI-compatible **Responses API** (`POST {endpoint}/responses`, plain `fetch`, no SDK), with strict `json_schema` output. Images go as `input_image`, PDFs as `input_file` (data URLs). Requests are retried up to `MAX_RETRIES` on 429/5xx/timeouts/unreadable answers with exponential backoff (honouring `retry-after`); 401/403/404 and very long rate limits fail immediately with a clear message. The user only sees an error after the last attempt; progress is reported via `onProgress`. Tests mock `fetch` with `__setAiFetchForTests` + `services/ai/test-helpers.ts`.
+- Strict structured output needs every property listed in `required` and `additionalProperties: false`; optional values are nullable (see `categorySchema()` in `ai-shared.ts`). Gemini was dropped (free-tier daily quota of 20 requests).
+- `services/transactions/ocr-reader.ts` (receipt image) and `statement-analyzer.ts` (PDF/image statement) send the file as base64 with a JSON schema; prompts require descriptions copied verbatim (not translated) and offer the expense categories as an enum. Output is validated/normalized in `ai-shared.ts` (rows without amount/date are dropped).
+- User-facing texts do not name the AI provider/model.
 
 ### Import UX and notifications
 

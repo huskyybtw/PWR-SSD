@@ -1,11 +1,11 @@
-import { Type, type Schema } from "@google/genai";
-
 import {
   generateJsonWithRetry,
-  type GeminiProgress,
-} from "@/services/ai/gemini";
+  type AiProgress,
+  type JsonSchema,
+} from "@/services/ai/ai-client";
 import {
   categoryHint,
+  categorySchema,
   VERBATIM_HINT,
   ImportTransactionsFn,
   normalizeAmount,
@@ -19,12 +19,12 @@ interface ReceiptJson {
   amount?: number | string;
   date?: string;
   description?: string;
-  category?: string;
+  category?: string | null;
 }
 
 export interface AiImportOptions {
   categories?: string[];
-  onProgress?: (progress: GeminiProgress) => void;
+  onProgress?: (progress: AiProgress) => void;
 }
 
 export async function processReceiptWithAI(
@@ -35,34 +35,35 @@ export async function processReceiptWithAI(
 ) {
   const { categories, onProgress } = options;
 
-  const schema: Schema = {
-    type: Type.OBJECT,
-    properties: {
-      amount: {
-        type: Type.NUMBER,
-        description: "Total amount paid (SUMA / DO ZAPŁATY), positive number in PLN",
-      },
-      date: { type: Type.STRING, description: "Purchase date, YYYY-MM-DD" },
-      description: {
-        type: Type.STRING,
-        description: "Store / merchant name exactly as printed, e.g. BIEDRONKA",
-      },
-      ...(categories?.length
-        ? { category: { type: Type.STRING, enum: categories } }
-        : {}),
+  const properties = {
+    amount: {
+      type: "number",
+      description: "Total amount paid (SUMA / DO ZAPŁATY), positive number in PLN",
     },
-    required: ["amount", "date", "description"],
+    date: { type: "string", description: "Purchase date, YYYY-MM-DD" },
+    description: {
+      type: "string",
+      description: "Store / merchant name exactly as printed, e.g. BIEDRONKA",
+    },
+    ...categorySchema(categories),
+  };
+  const schema: JsonSchema = {
+    type: "object",
+    properties,
+    required: Object.keys(properties),
+    additionalProperties: false,
   };
 
   const parsed = await generateJsonWithRetry<ReceiptJson>({
-    contents: [
-      { inlineData: { data: base64Data, mimeType } },
-      "Carefully read this shopping receipt (usually Polish, amounts in PLN). " +
+    input: {
+      file: { base64: base64Data, mimeType, filename: "receipt" },
+      prompt:
+        "Carefully read this shopping receipt (usually Polish, amounts in PLN). " +
         "Extract the TOTAL amount paid (SUMA / SUMA PLN / DO ZAPŁATY, not a single line item), " +
         "the purchase date and the store/merchant name." +
         VERBATIM_HINT +
         categoryHint(categories),
-    ],
+    },
     schema,
     onProgress,
   });
@@ -80,7 +81,7 @@ export async function processReceiptWithAI(
     date: normalizeDate(parsed.date) ?? todayIso(),
     type: "expense",
   };
-  const category = pickCategory(parsed.category, categories);
+  const category = pickCategory(parsed.category ?? undefined, categories);
   if (category) rawTxData.category = category;
 
   const result = await importTransactionsFn([rawTxData]);
